@@ -68,7 +68,7 @@ fi
 team=docs/agents/heinzelwerk/team.md
 [ -f "$team" ] || fail "$team not found; run setup first"
 section "Team rules ($team, these entries; read the file for the rest)"
-awk '/^- \*\*(Autonomy|Backend paths|Frontend paths|Infra paths|Shared paths|Worktree setup|Checks|Coding standards|Run cap|Silence)\*\*/{p=1; print; next} /^- \*\*/{p=0} p && /^[[:space:]]+/{print; next} p && !/^[[:space:]]*$/{p=0}' "$team"
+awk '/^- \*\*(Autonomy|Terse voice|Backend paths|Frontend paths|Infra paths|Shared paths|Worktree setup|Checks|Coding standards|Run cap|Silence)\*\*/{p=1; print; next} /^- \*\*/{p=0} p && /^[[:space:]]+/{print; next} p && !/^[[:space:]]*$/{p=0}' "$team"
 
 # the agent-skills pointer block: where the docs live
 if [ -f CLAUDE.md ]; then

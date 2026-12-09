@@ -1,151 +1,106 @@
 # heinzelwerk
 
+[![tests](https://github.com/mradomsky/heinzelwerk/actions/workflows/test.yml/badge.svg)](https://github.com/mradomsky/heinzelwerk/actions/workflows/test.yml)
+
 _Named after the Heinzelmännchen of Cologne, the house gnomes who finished the town's work overnight while everyone slept._
 
-Claude Code plugin: a lean autonomous dev team (coordinator / product / tech-lead / backend / frontend / infra / validator) on top of Claude Code agent teams, plus the skills to shape work before the team touches it.
+A Claude Code plugin that turns a GitHub ticket into a reviewed, tested pull request, using a small team of AI agents with fixed roles.
 
-## Principles
+You decide **what** gets built. The team builds it. A script, not an agent, decides whether it may merge.
 
-- **Align before building.** A human grills the idea into a spec and slices it into tracer-bullet tickets. The team only runs `ready-for-agent` slices.
-- **Shared language.** `GLOSSARY.md` and ADRs keep agents concise and naming consistent. Agents propose terms; humans confirm them.
-- **Feedback loops.** Red → green at agreed seams; validator runs real checks and a two-axis review (standards, spec).
-- **Deep modules.** Small interfaces, lots of behaviour behind them; tests through the interface.
-- **Phases, not pipelines.** Every task carries one phase: analyze / implement / validate. Any agent may create work in any phase; every task leaves a handoff.
-- **Tickets are durable, tasks are disposable.** Everything the next run needs lives on GitHub.
-- **Pointers, not imports.** `CLAUDE.md` holds a short `## Agent skills (heinzelwerk)` block; agents read `docs/agents/heinzelwerk/*` when the pointer fires.
-- **Draft until validated.** Every PR a team run opens is a draft and turns ready only when the validator passes its head; a fix round turns it back. GitHub's "ready for review" therefore means "heinzelwerk validated this", and a review bot that skips drafts reviews only validated heads, so what it still finds is what the validator missed.
-- **Humans merge, unless a deterministic gate allows it.** Agents open PRs and never push main. `merge-gate` lives in the plugin's `scripts/`, so no PR can change it. It merges a PR only when `merge-policy.json` on main allows it, which means all of:
-  - the validator's `heinzelwerk: validated <sha>` line names the PR's current head
-  - every changed file is allowed by the policy
-  - CI green
-  - mergeable
-  - no unchecked manual check left (the validator does the ones it can)
-  - the review bot the policy names (`review_bot`, e.g. CodeRabbit) has no open thread on the head; `bot_review: required` also waits for its review, `best-effort` merges without one and says so in a `note:` line
+## The problem it solves
 
-  - a PR built on another PR names it (`Depends on #170, last snapshot <sha>`), that PR is merged, and the snapshot is still its head
+One coding agent in one long session drifts. It forgets the scope, reviews its own work, and merges what it likes.
 
-  Policy files, `.claude/settings*.json`, and workflows always wait for a human. The gate runs after tech-lead's diagnose finds no gap, and it covers the docs PR too. A PR stacked on a merged PR is retargeted to main first: closed and reopened once, so CI runs on the new base. Setup section G turns the gate on: policy, a PR CI workflow, and the `Bash(merge-gate *)` permission that auto mode needs. Recommended off when `main` deploys to production. One reason: the `validated` line is a protocol marker, not an authorization. Every role shares one `gh` login, so a teammate, or text a teammate reads in the repo, could post it.
-- **Work never waits for a merge.** Independent tickets and tasks run in parallel. Dependent ones run in sequence, but each starts as soon as the PR it needs is open: it is stacked on that PR's branch (same repo) or names it with `Depends on` (another repo), and records the commit it was built on. `stack-check` says when the PR underneath moved; the owner then rebases with `git rebase --onto` and the validator looks again.
-- **Infra auto-applies only through a deterministic gate.** `tf-gate` lives in the plugin's `scripts/`. It checks the saved plan against `infra-policy.json` on main: environment allowlist, no destroys, protected types, change limit. Tech-lead applies on pass and escalates on fail or doubt. Credential scope is the real boundary: agents never hold prod write credentials.
+heinzelwerk splits the work the way a real team does:
 
-## Install
+- A human and the **product** agent agree on a spec and cut it into small tickets.
+- **Tech-lead** plans. **Backend**, **frontend**, and **infra** build, test-first.
+- **Validator** runs the checks and reviews the code. It never fixes anything itself.
+- **Coordinator** is your single point of contact and writes the final report.
 
-```sh
-claude --plugin-dir /path/to/heinzelwerk         # try locally
-/plugin install heinzelwerk --marketplace mradomsky/heinzelwerk   # or from GitHub (Claude Code 2.1.275+)
+## How a ticket flows
+
+```mermaid
+flowchart LR
+    A[Idea] -->|"/shape: you + product"| B[Spec and tickets]
+    B -->|"/feature or /bugfix"| C[Plan]
+    C --> D[Build, test-first]
+    D --> E[Validate]
+    E -->|fail| D
+    E -->|pass| F{merge-gate}
+    F -->|policy allows| G[Merged]
+    F -->|otherwise| H[Waits for you]
 ```
 
-Needs Claude Code 2.1.295 or later (for hook `onFailure`).
+## Why you can trust the result
 
-**Updates.** Run `/plugin marketplace update heinzelwerk`, then update the plugin from `/plugin` → Installed. Every release bumps `version` in `plugin.json`, so an unchanged version never updates.
+Agents are persuadable, so the rules that matter are not left to them.
 
-**Settings.** Put this in `~/.claude/settings.json`. It enables agent teams and the shared task list, and on Windows keeps runs on the Bash tool: the guard's rules and the setup scripts are bash-shaped. The hook matches the PowerShell tool too, as a backstop.
+- **`merge-gate`** is a shell script. It merges a PR only when the validator approved the exact commit, CI is green, and the repo's own policy allows every changed file.
+- **`guard`** is a hook that blocks dangerous commands before they run: pushing to `main`, force pushes, skipping git hooks, committing secret files, raw `terraform apply`.
+- **`tf-gate`** checks a Terraform plan against a policy before anything is applied. No destroys, no protected resources.
 
-```json
-{ "env": { "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1", "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1", "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0" } }
-```
+These scripts are covered by 434 regression cases that run on every push.
 
-**Session shape.** Runs are interactive: a headless `-p` session cannot spawn teammates. Keep the default in-process teammate mode: split panes ignore the agents' `effort` and `disallowedTools`.
+One honest limit: all agents share one GitHub login, so the validator's approval is a protocol marker, not a security boundary. Keep the merge gate off when `main` deploys straight to production. The reasoning is in [ADR 0001](docs/adr/0001-deterministic-merge-gate.md).
 
-**Dependencies.**
-- The guard hook needs only bash (Git Bash on Windows).
-- `tf-gate` needs `jq` on infra repos.
-- The tracker, `merge-gate`, `review-gate`, `stack-check`, and `spawn-context` need `gh` (its built-in `--jq`; no `jq` binary). `check-note` needs only bash.
+## Results so far
 
-The plugin's `scripts/` (`merge-gate`, `review-gate`, `stack-check`, `tf-gate`, `ui-shots`, `check-refs`, `check-note`, `spawn-context`) is on the Bash tool's PATH while the plugin is enabled: a SessionStart hook adds it. It is `scripts/`, not `bin/`, because claude.ai and Cowork refuse a plugin with a top-level `bin/`. So target repos carry no copies, and every plugin update reaches every repo at once. The default branch must be `main`: both gates read their policy from it, and every worktree starts from `origin/main`.
+Three recorded runs on my own projects. Full notes, including everything that broke, are in [docs/runs/](docs/runs/).
 
-Start every shaping or run session with `--model opus`: a command's `model:` covers only its first turn, and shape, feature, bugfix, and retro span many.
+| Ticket | Plugin | Outcome | Fix rounds | Questions to the human |
+|---|---|---|---|---|
+| [Contract docs for an auth service](docs/runs/2026-11-04-spacetraders-140.md) | 0.42.1 | Merged by the gate in 20 minutes, no human edits | 0 | 0 |
+| [Extract runtime config](docs/runs/2026-10-12-stagehopper-105.md) | 0.25.0 | Validated on the first try, 1214 tests pass; merged by hand (gate was off) | 0 | 1, not needed |
+| [npm audit baseline](docs/runs/2026-10-12-stagehopper-179.md) | before 0.19 | PR opened; numbers not recorded | – | – |
 
-Start team runs **without MCP servers**: every teammate otherwise loads every connected server's tool definitions on every turn. `--strict-mcp-config` empties the main session's server set. Teammates load MCP servers from project and user config regardless, so remove or disable servers there for the run (`claude mcp list` / `claude mcp remove`). Check `/mcp` inside a teammate once.
+## Quick start
 
-Start runs from the repo (single mode) or from the folder that contains the repos (workspace mode). Task worktrees live inside each repo at `.claude/worktrees/heinzelwerk/<branch>`, next to Claude Code's own worktrees and git-ignored through `.git/info/exclude`. So they are always inside the folder Claude Code was started from, and edits there never ask for permission.
+You need Claude Code 2.1.295 or later and the `gh` CLI.
 
-```sh
-cd ~/work/stagehopper    # or ~/work for a workspace run
-claude --model opus --strict-mcp-config   # coordinator on Opus; no MCP servers in the main session
-```
+1. Install the plugin:
 
-Need one MCP server for a run (e.g. an issue tracker without `gh`)? Pass only that one: `claude --strict-mcp-config --mcp-config ./mcp-run.json`.
+   ```sh
+   /plugin install heinzelwerk --marketplace mradomsky/heinzelwerk
+   ```
 
-## Workflow
+2. Enable agent teams in `~/.claude/settings.json`:
 
-1. **Once per repo or workspace**: `/heinzelwerk:setup` interviews you, then opens one PR per repo with `docs/agents/heinzelwerk/*`, optional seeded `GLOSSARY.md`/ADRs, and the `## Agent skills (heinzelwerk)` block. Its first question is the autonomy setting: **full** (agents merge and apply on their own; breakages are learnings) or **guarded** (humans merge risky changes; agents never read secrets). Review, merge. In a multi-repo folder, run it from the parent folder; one repo (usually `meta`) is the source of truth for tickets and workspace docs, and setup creates it when none exists.
-2. **Shape (you + product)**: `/heinzelwerk:shape [issue | idea]`. Product grills you, writes the spec, slices it into `ready-for-agent` tickets with blocking edges, and lists the frontier. This is also the way back in after a run stops on `needs-info`. Want only the interview? Stop after the grill. `/heinzelwerk:to-spec` and `/heinzelwerk:to-tickets` stay typeable for odd cases (e.g. slicing a spec written elsewhere).
-3. **Build (you + coordinator)**: `/heinzelwerk:feature <slice>` or `/heinzelwerk:bugfix <issue>`. Your session becomes coordinator: your single point of contact. It routes scope questions to product and technical ones to tech-lead, watches the team, and posts the final report. Several tickets at once are a **queue**: `/heinzelwerk:feature 169/171/173`, or `/heinzelwerk:feature <parent>` for all its `ready-for-agent` sub-issues (running the command again while a run is active adds to the queue). Independent tickets run in parallel, three at a time unless `team.md` says otherwise. A ticket blocked by another starts as soon as the blocker's PRs are open and stacks on them. Members are named `<role>-<ticket>`, so the runs never cross.
-4. **Review** what the gate skipped, or everything when the gate is off. With the gate on, the docs PR merges too. Want to approve `GLOSSARY.md`, `docs/adr/`, or `learnings.md` by hand? Keep them in `deny_paths`. Otherwise read them at the retro.
-5. **Weekly**: `/heinzelwerk:retro` runs over the week's runs, including an architecture survey (deepening candidates filed as `needs-triage`). It produces a retro record and a doc PR for the project, and issues in this repo for the team. Good use of leftover tokens.
-6. **New docs appeared?** `/heinzelwerk:adopt-docs` absorbs only new or changed docs (ledger in `docs/agents/heinzelwerk/adopted.md`).
+   ```json
+   { "env": { "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1", "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1" } }
+   ```
 
-## Roles
+3. Start a session in your repo and run three commands:
 
-| Role | Owns | Where | Model |
-|---|---|---|---|
-| coordinator | process: your channel, lifecycle, observation, final report | main session of a run (`skills/coordinator`) | Opus |
-| product | what: shaping, spec gate, scope answers, acceptance verdict | main session of `/shape`; teammate in runs | Opus in `/shape`, Sonnet in runs |
-| tech-lead | how: tasks, seams, technical triage, diagnose, infra apply through the gate, docs PR | teammate | Opus |
-| backend / frontend | building, test-first | teammates | Sonnet |
-| infra | Terraform: plan, never apply | teammate | Sonnet |
-| validator | checks, two-axis review, slice acceptance, merge gate | teammate | Sonnet; Opus review on the project's risk areas |
+   ```sh
+   claude --model opus --strict-mcp-config
+   ```
 
-Main-session roles (coordinator, product in `/shape`) run on the session model: start it with `--model opus`. Escalation and degradation happen through subagents (Opus for depth, Haiku for breadth and mechanical work). Each role's triggers are in its prompt; the reasoning is in `skills/model-selection`.
+   ```
+   /heinzelwerk:setup            once per repo: writes the agent docs, opens a PR
+   /heinzelwerk:shape <idea>     you and product turn the idea into tickets
+   /heinzelwerk:feature <ticket> the team builds it
+   ```
 
-## What gets written into a target repo
+Windows settings, updates, MCP servers, and multi-repo workspaces are covered in [docs/usage.md](docs/usage.md).
 
-```
-CLAUDE.md                 ## Agent skills (heinzelwerk) pointer block (existing file is reused; AGENTS.md-only repos get one that imports it)
-GLOSSARY.md               lazily, resolved terms only
-docs/adr/                 lazily, decisions meeting all three ADR criteria
-docs/agents/heinzelwerk/  heinzelwerk's own files; other files in docs/agents/ are left alone
-  issue-tracker.md  triage-labels.md  domain.md  team.md  repo-map.md  learnings.md  out-of-scope.md
-  design.md               UI repos: design system
-  infra-policy.json       infra repos: tf-gate policy
-  merge-policy.json       merge-gate policy (setup section G)
-  adopted.md              ledger of adopted docs
-  corrections.md          append-only ledger of in-place fixes to original docs (the docs carry no history)
-  retros/                 retro records
-  workspace.md            tickets repo only, workspace mode
-.claude/settings.json     Bash(check-note *), Bash(spawn-context *), Bash(stack-check *) permissions; Bash(merge-gate *), Bash(review-gate *) with section G
-GLOSSARY-MAP.md           tickets repo only, workspace mode
-CLAUDE.workspace.md       tickets repo only; parent folder CLAUDE.md = one @import line
-```
+## What is mine and what is borrowed
 
-## Layout
+**Written for this plugin:** the seven roles, the coordinator, the phase and handoff rules, setup, retro, and every gate, hook, and script with its tests.
 
-User-invoked (you type them; they orchestrate and never call each other):
-- `commands/shape.md` — shaping session with product
-- `commands/feature.md`, `commands/bugfix.md` — team runs, main session as coordinator
-- `skills/setup` — agentic docs setup (calls `adopt-docs`)
-- `skills/retro` — weekly retrospective + architecture survey
+**Adapted from others, under MIT:** eleven general engineering skills (TDD, code review, diagnosing bugs, and others) from [mattpocock/skills](https://github.com/mattpocock/skills), and one from [dietrichgebert/ponytail](https://github.com/dietrichgebert/ponytail). The exact files and changes are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Model-invoked (reusable discipline, agents reach for them):
-- `skills/coordinator` — main-session role in runs
-- `skills/queue` — several tickets in one session: order, parallel runs, runs built on an unmerged PR; loaded by coordinator
-- `skills/to-spec`, `skills/to-tickets` — driven by `/shape`, also runnable directly
-- `skills/phased-workflow` — phases, task lifecycle, handoffs, tickets, done notes, docs candidates
-- `skills/team-modes` — routing, messaging, voice, single-repo vs workspace cooperation rules, stacked work (`stacked.md`)
-- `skills/adopt-docs` — existing docs → ADRs, glossary, repo map, issues; also runnable directly
-- `skills/diagnosing-bugs` — red loop → minimise → hypothesise → instrument → fix, used by `/bugfix`
-- `skills/improve-codebase-architecture` — deepening opportunities; run weekly by retro, or directly for an ad-hoc survey
-- `skills/prototype` — throwaway UI variations / logic walkthroughs, used by `/shape`
-- `skills/model-selection` — which tier for which work, and why; the roles' triggers live in `agents/*`
-- `skills/ponytail-debt` — `shortcut:` ledger, used by retro
-- `skills/tdd`, `skills/code-review`, `skills/codebase-design`, `skills/domain-modeling`, `skills/grilling`, `skills/writing-for-agents`, `skills/prototype`, `skills/diagnosing-bugs`, `skills/improve-codebase-architecture`, `skills/to-spec`, `skills/to-tickets`: adapted copies of mattpocock/skills. Their descriptions say "heinzelwerk copy … Use inside heinzelwerk …". So with the mattpocock plugin also installed, your own sessions pick the upstream skill and runs pick ours. Both are namespaced (`heinzelwerk:tdd` vs `mattpocock-skills:tdd`); no rename needed.
+## Documentation
 
-Other:
-- `scripts/` — `merge-gate` (gh: reads policy, CI, the PR, and `review-gate`; merges; `-C <repo dir>` with `owner/repo#N` gates another repo's PR from a workspace root; an unmerged `Depends on` PR, and a main-only inconclusive check without tech-lead's acceptance naming the head, are skip reasons), `review-gate` (gh GraphQL: the policy's review bot has reviewed the head sha and left no unresolved thread → `clean`; else `open <n>` with the thread ids, `pending`, or `unavailable: <why>` such as a rate limit with its retry time), `stack-check` (gh: for a PR built on other PRs, compares each `Depends on <PR>, last snapshot <sha>` line of its body with that PR's head → `OK`, `MERGED`, `STALE` with the rebase command, `CLOSED`, or `MISSING` for a stacked PR without the line; `merge-gate` skips on `STALE`, `MISSING`, and `ERROR`), `tf-gate` (terraform plan check and apply against the policy), `ui-shots` (pushes screenshots to the orphan branch `heinzelwerk-screenshots`), `check-refs` (every `path:line` in the agent docs (and in legacy appended corrections) exists, every claim carries evidence or an `(unverified)` tag, the adopted ledger keeps its format, `--since-header` lists refs whose line changed since the doc was verified), `check-note` (a done note has every field in order and one exit code, or `ci` for a check left to CI, per `team.md` check; a verdict ends with the full-sha validated line, has no bare `inconclusive`, and words a main-only one as `inconclusive: main only: <check>; …`), `spawn-context` (prints the `## Context` block a spawn prompt carries: ticket, plan and run-state comments, team rules, agent-skills pointers, the PR for validator): on the Bash tool's PATH while the plugin is enabled; policy stays in the target repo, the code stays here. `scripts/tests/` holds their regression suites
-- `docs/GLOSSARY.md` — the plugin's own terms with the words to avoid; `docs/adr/` — plugin decisions with their rejected options; `docs/out-of-scope.md` — proposals turned down, each with the condition to revisit it. Reviews and retro read all three before proposing
-- `agents/` — roles, usable as subagents or teammates
-- `hooks/` — `path.sh` (SessionStart) appends `scripts/` to PATH through `CLAUDE_ENV_FILE`, nothing else. `guard.sh` (PreToolUse) blocks:
-  - pushing, checking out, or moving main
-  - `gh pr merge` (also through the API)
-  - plain `--force`
-  - `--no-verify` and hook-skipping (`core.hooksPath`, `HUSKY=0`)
-  - adding secret, state, or plan files
-  - raw `terraform apply/destroy/import/state`, `-auto-approve`
-
-  Rules anchor on the command and ignore quoted text, so a verdict quoting a rule never trips it. By design it does not block a bare `git push` or `git push origin HEAD`, which push main from the main checkout: agents work in worktrees. `guard-test.sh` runs the regression cases (needs node). The secret-file rule checks file names only; a secret pasted inside a source file is not caught. Add a secret scanner (gitleaks, GitHub push protection) yourself if the repo needs one
-- `docs/test-run-plan.md` — staged plan for the first runs; `docs/reviews/` — review records
-- `prompts/` — loose prompts, staging area before `skills/` or `commands/` (e.g. `review-plugin.md`: independent review of this plugin)
+| Read this | To learn |
+|---|---|
+| [docs/usage.md](docs/usage.md) | Install details, session setup, the full workflow, which model each role runs on |
+| [docs/reference.md](docs/reference.md) | Design principles, files written into your repo, every skill, script, and hook |
+| [docs/GLOSSARY.md](docs/GLOSSARY.md) | The plugin's vocabulary |
+| [docs/adr/](docs/adr/) | Design decisions and the options that were rejected |
+| [docs/out-of-scope.md](docs/out-of-scope.md) | Ideas turned down, and what would change that |
+| [docs/runs/](docs/runs/) | Notes from real runs |
 
 ## License
 

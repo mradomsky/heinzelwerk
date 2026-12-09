@@ -1,0 +1,20 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: No CRLF in shell scripts (bash cannot run them)
+        run: '! grep -rlI $''\r'' hooks scripts'
+      - run: bash hooks/guard-test.sh
+      - run: bash scripts/tests/check-note-test.sh
+      - run: bash scripts/tests/check-refs-test.sh
+      - run: bash scripts/tests/merge-gate-test.sh
+      - run: bash scripts/tests/review-gate-test.sh
+      - run: bash scripts/tests/stack-check-test.sh

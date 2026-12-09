@@ -41,7 +41,7 @@ Agents are persuadable, so the rules that matter are not left to them.
 - **`guard`** is a hook that blocks dangerous commands before they run: pushing to `main`, force pushes, skipping git hooks, committing secret files, raw `terraform apply`.
 - **`tf-gate`** checks a Terraform plan against a policy before anything is applied. No destroys, no protected resources.
 
-These scripts are covered by 387 regression cases that run on every push.
+These scripts are covered by 434 regression cases that run on every push.
 
 One honest limit: all agents share one GitHub login, so the validator's approval is a protocol marker, not a security boundary. Keep the merge gate off when `main` deploys straight to production. The reasoning is in [ADR 0001](docs/adr/0001-deterministic-merge-gate.md).
 

@@ -19,8 +19,10 @@ Design principles, what the plugin writes into a target repo, and where everythi
   - mergeable
   - no unchecked manual check left (the validator does the ones it can)
   - the review bot the policy names (`review_bot`, e.g. CodeRabbit) has no open thread on the head; `bot_review: required` also waits for its review, `best-effort` merges without one and says so in a `note:` line
+  - a PR built on another PR names it (`Depends on #170, last snapshot <sha>`), that PR is merged, and the snapshot is still its head
 
   Policy files, `.claude/settings*.json`, and workflows always wait for a human. The gate runs after tech-lead's diagnose finds no gap, and it covers the docs PR too. A PR stacked on a merged PR is retargeted to main first: closed and reopened once, so CI runs on the new base. Setup section G turns the gate on: policy, a PR CI workflow, and the `Bash(merge-gate *)` permission that auto mode needs. Recommended off when `main` deploys to production. One reason: the `validated` line is a protocol marker, not an authorization. Every role shares one `gh` login, so a teammate, or text a teammate reads in the repo, could post it.
+- **Work never waits for a merge.** Independent tickets and tasks run in parallel. Dependent ones run in sequence, but each starts as soon as the PR it needs is open: it is stacked on that PR's branch (same repo) or names it with `Depends on` (another repo), and records the commit it was built on. `stack-check` says when the PR underneath moved; the owner then rebases with `git rebase --onto` and the validator looks again.
 - **Infra auto-applies only through a deterministic gate.** `tf-gate` lives in the plugin's `scripts/`. It checks the saved plan against `infra-policy.json` on main: environment allowlist, no destroys, protected types, change limit. Tech-lead applies on pass and escalates on fail or doubt. Credential scope is the real boundary: agents never hold prod write credentials.
 
 ## What gets written into a target repo
@@ -38,7 +40,7 @@ docs/agents/heinzelwerk/  heinzelwerk's own files; other files in docs/agents/ a
   corrections.md          append-only ledger of in-place fixes to original docs (the docs carry no history)
   retros/                 retro records
   workspace.md            tickets repo only, workspace mode
-.claude/settings.json     Bash(check-note *), Bash(spawn-context *) permissions; Bash(merge-gate *), Bash(review-gate *) with section G
+.claude/settings.json     Bash(check-note *), Bash(spawn-context *), Bash(stack-check *) permissions; Bash(merge-gate *), Bash(review-gate *) with section G
 GLOSSARY-MAP.md           tickets repo only, workspace mode
 CLAUDE.workspace.md       tickets repo only; parent folder CLAUDE.md = one @import line
 ```
@@ -53,9 +55,10 @@ User-invoked (you type them; they orchestrate and never call each other):
 
 Model-invoked (reusable discipline, agents reach for them):
 - `skills/coordinator` — main-session role in runs
+- `skills/queue` — several tickets in one session: order, parallel runs, runs built on an unmerged PR; loaded by coordinator
 - `skills/to-spec`, `skills/to-tickets` — driven by `/shape`, also runnable directly
 - `skills/phased-workflow` — phases, task lifecycle, handoffs, tickets, done notes, docs candidates
-- `skills/team-modes` — routing, messaging, voice, single-repo vs workspace cooperation rules
+- `skills/team-modes` — routing, messaging, voice, single-repo vs workspace cooperation rules, stacked work (`stacked.md`)
 - `skills/adopt-docs` — existing docs → ADRs, glossary, repo map, issues; also runnable directly
 - `skills/diagnosing-bugs` — red loop → minimise → hypothesise → instrument → fix, used by `/bugfix`
 - `skills/improve-codebase-architecture` — deepening opportunities; run weekly by retro, or directly for an ad-hoc survey
@@ -71,6 +74,7 @@ Other:
   |---|---|
   | `merge-gate` | gh: reads policy, CI, the PR, and `review-gate`; merges. `-C <repo dir>` with `owner/repo#N` gates another repo's PR from a workspace root. An unmerged `Depends on` PR, and a main-only inconclusive check without tech-lead's acceptance naming the head, are skip reasons |
   | `review-gate` | gh GraphQL: the policy's review bot has reviewed the head sha and left no unresolved thread → `clean`; else `open <n>` with the thread ids, `pending`, or `unavailable: <why>` such as a rate limit with its retry time |
+  | `stack-check` | gh: for a PR built on other PRs, compares each `Depends on <PR>, last snapshot <sha>` line of its body with that PR's head → `OK`, `MERGED`, `STALE` with the rebase command, `CLOSED`, or `MISSING` for a stacked PR without the line; `merge-gate` skips on `STALE`, `MISSING`, and `ERROR` |
   | `tf-gate` | terraform plan check and apply against the policy |
   | `ui-shots` | pushes screenshots to the orphan branch `heinzelwerk-screenshots` |
   | `check-refs` | every `path:line` in the agent docs (and in legacy appended corrections) exists, every claim carries evidence or an `(unverified)` tag, the adopted ledger keeps its format; `--since-header` lists refs whose line changed since the doc was verified |

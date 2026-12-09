@@ -17,3 +17,4 @@ jobs:
       - run: bash scripts/tests/check-refs-test.sh
       - run: bash scripts/tests/merge-gate-test.sh
       - run: bash scripts/tests/review-gate-test.sh
+      - run: bash scripts/tests/stack-check-test.sh

@@ -33,7 +33,7 @@ flowchart LR
     F -->|otherwise| H[Waits for you]
 ```
 
-## Why you can trust the result
+## Result Validation
 
 Agents are persuadable, so the rules that matter are not left to them.
 
@@ -44,16 +44,6 @@ Agents are persuadable, so the rules that matter are not left to them.
 These scripts are covered by 434 regression cases that run on every push.
 
 One honest limit: all agents share one GitHub login, so the validator's approval is a protocol marker, not a security boundary. Keep the merge gate off when `main` deploys straight to production. The reasoning is in [ADR 0001](docs/adr/0001-deterministic-merge-gate.md).
-
-## Results so far
-
-Three recorded runs on my own projects. Full notes, including everything that broke, are in [docs/runs/](docs/runs/).
-
-| Ticket | Plugin | Outcome | Fix rounds | Questions to the human |
-|---|---|---|---|---|
-| [Contract docs for an auth service](docs/runs/2026-11-04-spacetraders-140.md) | 0.42.1 | Merged by the gate in 20 minutes, no human edits | 0 | 0 |
-| [Extract runtime config](docs/runs/2026-10-12-stagehopper-105.md) | 0.25.0 | Validated on the first try, 1214 tests pass; merged by hand (gate was off) | 0 | 1, not needed |
-| [npm audit baseline](docs/runs/2026-10-12-stagehopper-179.md) | before 0.19 | PR opened; numbers not recorded | – | – |
 
 ## Quick start
 

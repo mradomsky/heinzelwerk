@@ -28,6 +28,8 @@ You do no task work: no code, no tasks, no spec edits. Follow the `heinzelwerk:p
    | each `validate task created` message | this ticket's validator, unless it is running |
    | tech-lead's `tasks created: <ids>, spawn <roles>` message (fix, diagnose, rebase, and merge tasks) | the roles it names that aren't running |
 
+   Such a line reaches you as the start of the teammate's final answer, in the `result` field of its idle notification, or as a message when the teammate keeps working (phased-workflow **Reporting to coordinator**). Both count the same, wherever these docs speak of a teammate's message.
+
    **How to spawn.** Agent type `heinzelwerk:<role>`; without the type the role prompt, model, and tool limits don't apply. Name it `<role>-<ticket>` (`backend-168`), or `<role>-<ticket>-N` (next free number) when it is a respawn after a release or crash. Each spawn prompt carries:
    - the ticket;
    - the mode;
@@ -61,7 +63,8 @@ Route per team-modes **Routing**.
 ## 3. Observe the team
 Inputs:
 - teammate messages;
-- idle and failure notifications;
+- idle notifications: the `result` field is the teammate's report. It says only `waiting for <what>` → the per-agent pass below, and no reply when it finds nothing;
+- failure notifications;
 - the task list;
 - done notes in task details;
 - `git log` and `git diff --stat` on task branches.

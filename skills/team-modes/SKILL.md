@@ -23,7 +23,8 @@ Only coordinator talks to the user.
 ## Messaging
 - Every message starts with a tag: `[<repo>@<branch>]` from an implementer, `[<role> #<ticket>]` from everyone else.
 - Member names: coordinator is `team-lead` (the platform's name for the main session). Every other member is `<role>-<ticket>` (`tech-lead-168`, `backend-168`; a respawn after a release or crash: `<role>-<ticket>-N`, so `backend-168-2`). One team may run several tickets at once (`heinzelwerk:queue`); the suffix keeps the runs apart. Wherever these docs say "message tech-lead" or "spawn validator", they mean the member of that role **for your ticket**; its exact name is in the team config, and your own is in your spawn prompt's `## Context` header. Never confuse `team-lead` with `tech-lead`.
-- Coordinator and your ticket's product and tech-lead always run: message them without checking.
+- **To coordinator**: your turn's final answer, not a message (phased-workflow **Reporting to coordinator**).
+- Your ticket's product and tech-lead always run: message them without checking.
 - Any other role → message it **only if it is running**. To check, first read the `members` array in the team config; its path is in your spawn prompt (`~/.claude/teams/<team>/config.json`). Replying to a message you received is always allowed. A message to a stopped teammate revives it with stale context; only coordinator spawns.
 - Target not running → message **tech-lead** instead, saying who you meant and why. Tech-lead decides whether that role is needed (then coordinator spawns it) or whether the matter becomes a task or proposal.
 - Messages vanish when the run ends; which things go on GitHub instead is in phased-workflow **Ticket vs task**.

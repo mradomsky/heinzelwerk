@@ -83,9 +83,17 @@ The task list has three states: pending, in progress, completed. A task's title 
   1. Write the done note into the PR body and the task's details. First run `check-note note --team docs/agents/heinzelwerk/team.md <file>` on it; it prints every missing or malformed field, and the validator runs the same check before anything else.
   2. Create `#N validate <role>: <what>`.
   3. Complete the task.
-  4. Message coordinator `[<repo>@<branch>] validate task created: <PR>`, then unlock your worktree (team-modes §1).
+  4. Unlock your worktree (team-modes §1), then end your turn with `[<repo>@<branch>] validate task created: <PR>` (**Reporting to coordinator** below).
 
   From then on the branch is frozen: validator reviews the head commit it claimed, and the next change to the branch is a fix round. Coordinator reminds you once if commits keep coming; stop at the done note. A fix task, whether validator's or tech-lead's, means the same branch and the same loop (lock the worktree again, `gh pr ready --undo <PR>` before the first push), and you update the done note section in the PR body.
+
+## Reporting to coordinator (every role)
+When your turn ends, the platform sends coordinator (`team-lead`) your final answer by itself. That final answer is your report. Never send the same thing with SendMessage as well: coordinator would be woken twice for one fact. This replaces the host's general rule that only SendMessage reaches the team, for coordinator alone; every other member still sees nothing but your messages.
+- Wherever these docs say to tell, message, or send coordinator something, or to report to it, put it into the final answer of that turn.
+- Start with the tagged lines coordinator acts on, exactly as the docs give them, one per line (`[tech-lead] tasks created: …`). Then at most five lines with what coordinator needs and cannot read in the task list or the PR.
+- Coordinator asked you for something (a scope answer, the acceptance verdict, the technical report) → the whole answer goes there, without the five-line limit. The platform cuts it at about 4,000 characters: longer than 3,500 → write it to a file in your scratchpad and give the path.
+- Nothing to report (you answered another member, or a subagent is running) → one line: `[<tag>] waiting for <what>`.
+- SendMessage to coordinator only when it must act while your turn goes on: a role to spawn while you write the docs PR, a question for the user while you keep building. Your final answer then does not repeat it.
 
 ## Subagents (every role)
 The Agent tool runs every subagent in the background: the spawn returns at once, your turn ends, and you go idle. From the subagent's side its spawner is then "no longer running", so its hand-back usually lands in the main session (the platform's `team-lead`) instead of you. Expect that on every spawn, not as a rare case. So:

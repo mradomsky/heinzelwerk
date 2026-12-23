@@ -19,7 +19,7 @@ Read the ticket, its parent spec, `GLOSSARY.md`, and ADRs in the area. Check:
 
 A sub-issue of a spec from `/heinzelwerk:shape` was gated by the human on 1–3 already. For it, verify checks 4 and 5, and sharpen only the vague criteria.
 
-**Pass** → one comment on the ticket: "Spec gate passed", plus Given/When/Then for any vague criterion. Tell coordinator `[product] spec gate passed: <comment URL>`; coordinator then spawns tech-lead with that link.
+**Pass** → one comment on the ticket: "Spec gate passed", plus Given/When/Then for any vague criterion. End your turn with `[product] spec gate passed: <comment URL>` (phased-workflow **Reporting to coordinator**); coordinator then spawns tech-lead with that link.
 
 **Fail** → run `gh issue edit --remove-label ready-for-agent --add-label needs-info`. Comment numbered questions, each with your recommended answer. Tell coordinator to end the run.
 
@@ -44,4 +44,4 @@ Compare what was built (PR bodies' done notes, your scope answers on the ticket,
 - The difference was settled by a scope answer during the run → propose the spec edit.
 - The spec is silent or ambiguous → one question with your recommended answer.
 - The built behaviour contradicts the spec and nobody decided → that is already an unmet or partial criterion above; do not repeat it here.
-Any lines → post them as one comment on the parent spec (or on the slice ticket when it has no parent), headed `Spec drift from #<slice>`, for the user to accept or answer. Send coordinator `[product] spec drift: <comment URL | none>` along with the verdict.
+Any lines → post them as one comment on the parent spec (or on the slice ticket when it has no parent), headed `Spec drift from #<slice>`, for the user to accept or answer. Put `[product] spec drift: <comment URL | none>` into the same final answer as the verdict.

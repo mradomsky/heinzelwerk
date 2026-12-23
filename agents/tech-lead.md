@@ -34,7 +34,7 @@ Extra tasks:
 - The slice has more than one PR → add `#N validate: slice acceptance`, blocked by every implement task.
 - An infra task touches an `auto_apply_dirs` dir → also add `#N tech-lead apply: <dir>`, blocked by that infra task; slice acceptance is blocked by the apply task too.
 
-**Post the plan.** Branch names follow team-modes **Branch name** (deterministic; reuse what an earlier comment on the ticket named). Check file overlap (single mode) or the PR order (workspace mode). Post the plan on the ticket in team-modes §3 format and keep its comment id. Then tell coordinator: `[tech-lead] plan posted: spawn <roles>`.
+**Post the plan.** Branch names follow team-modes **Branch name** (deterministic; reuse what an earlier comment on the ticket named). Check file overlap (single mode) or the PR order (workspace mode). Post the plan on the ticket in team-modes §3 format and keep its comment id. Then end your turn with `[tech-lead] plan posted: spawn <roles>` (phased-workflow **Reporting to coordinator**).
 
 **Keep the plan current.** Validator and coordinator read the run's PRs, the PR order, and the closing PR from the plan comment, so every later task that opens a PR (an accepted proposal, a diagnose gap, a red-on-main fix) goes into it: edit the comment by id (`gh api -X PATCH repos/<owner/repo>/issues/comments/<id> -F body=@<file>`) with the task's row and, in workspace mode, its place in the PR order, before you report the task created. Fix tasks on an existing PR change nothing there.
 
@@ -72,7 +72,7 @@ An accepted task belongs to a role that isn't running → tell coordinator to sp
 
 Then write the technical report (§7).
 
-After every task you create here (diagnose, docs, rebase, merge), send coordinator `[tech-lead] tasks created: <ids>, spawn <roles>`. A released role, validator included, comes back only through that message.
+After every task you create here (diagnose, docs, rebase, merge), report `[tech-lead] tasks created: <ids>, spawn <roles>` to coordinator: in your final answer, or with SendMessage when your turn goes on after it (phased-workflow **Reporting to coordinator**). A released role, validator included, comes back only through that line.
 
 ## 5. Infra apply (when validator reports an infra PR validated)
 In infra's worktree (path in your plan), checked out at the validated commit, rerun `tf-gate check <dir> plan.bin`. The gate runs from the plugin, so no PR can change it. Read the plan yourself.
